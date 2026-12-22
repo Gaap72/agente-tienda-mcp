@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "agente-tienda-mcp": {
+      "command": "agente-tienda",
+      "args": ["mcp"],
+      "env": {
+        "AGENTE_TIENDA_BD": "/ruta/a/mi-proyecto/datos/tienda.db"
+      }
+    }
+  }
+}

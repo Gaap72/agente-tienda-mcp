@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SIMULACIÓN — Informe de evaluación (claude-sonnet-5-6, respuestas guionizadas)</title>
+  <style>
+    :root {
+      --bg: #faf8f5;
+      --surface: #ffffff;
+      --text: #1f1b18;
+      --muted: #62584f;
+      --border: #e5ddd3;
+      --accent: #7c3f1d;
+      --ok-bg: #e7f6ec;
+      --ok-fg: #135a2b;
+      --fail-bg: #fdecec;
+      --fail-fg: #8c1d18;
+      --warn-bg: #fff3cd;
+      --warn-border: #d97706;
+      --warn-fg: #78350f;
+      --chip-bg: #f1eae1;
+    }
+    [data-theme="dark"] {
+      --bg: #161311;
+      --surface: #211d1a;
+      --text: #f3ede6;
+      --muted: #b8aba0;
+      --border: #3a322c;
+      --accent: #d98a55;
+      --ok-bg: #153522;
+      --ok-fg: #86efac;
+      --fail-bg: #3e1918;
+      --fail-fg: #fca5a5;
+      --warn-bg: #3b2809;
+      --warn-border: #f59e0b;
+      --warn-fg: #fde68a;
+      --chip-bg: #312a25;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #161311;
+        --surface: #211d1a;
+        --text: #f3ede6;
+        --muted: #b8aba0;
+        --border: #3a322c;
+        --accent: #d98a55;
+        --ok-bg: #153522;
+        --ok-fg: #86efac;
+        --fail-bg: #3e1918;
+        --fail-fg: #fca5a5;
+        --warn-bg: #3b2809;
+        --warn-border: #f59e0b;
+        --warn-fg: #fde68a;
+        --chip-bg: #312a25;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    main {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 3rem;
+    }
+    h1 { margin: 0 0 0.35rem; font-size: 1.7rem; }
+    .meta { color: var(--muted); margin-bottom: 1.25rem; font-size: 0.95rem; }
+    .banner-simulacion {
+      background: var(--warn-bg);
+      border: 2px solid var(--warn-border);
+      color: var(--warn-fg);
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+    .banner-simulacion p { margin: 0.35rem 0 0; }
+    .tarjetas {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 0.9rem;
+      margin-bottom: 1.75rem;
+    }
+    .tarjeta {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.95rem 1rem;
+    }
+    .tarjeta .etiqueta { font-size: 0.8rem; color: var(--muted); display: block; }
+    .tarjeta .valor { font-size: 1.35rem; font-weight: 700; color: var(--accent); }
+    .tabla-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td {
+      padding: 0.75rem 0.8rem;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: var(--chip-bg); font-weight: 600; }
+    .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 0.8rem;
+    }
+    .badge.ok { background: var(--ok-bg); color: var(--ok-fg); }
+    .badge.fail { background: var(--fail-bg); color: var(--fail-fg); }
+    .tool-chip {
+      display: inline-block;
+      background: var(--chip-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.12rem 0.45rem;
+      margin: 0.1rem 0.15rem 0.1rem 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+    }
+    .tool-err { background: var(--fail-bg); color: var(--fail-fg); border-color: var(--fail-fg); }
+    .detalle-caso { margin-top: 0.4rem; font-size: 0.84rem; }
+    .detalle-caso summary { cursor: pointer; color: var(--accent); }
+    footer { margin-top: 1.5rem; font-size: 0.84rem; color: var(--muted); }
+    [data-lang="en"] { display: none; }
+    html[lang="en"] [data-lang="es"] { display: none; }
+    html[lang="en"] [data-lang="en"] { display: inline; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1><span data-lang="es">SIMULACIÓN — Informe de evaluación (claude-sonnet-5-6, respuestas guionizadas)</span><span data-lang="en">SIMULATION — Evaluation Report (claude-sonnet-5-6, scripted responses)</span></h1>
+    <p class="meta">
+      <span data-lang="es">Fecha: 2026-12-22 · Modelo de referencia: <code>claude-sonnet-5-6</code> · Modo: <strong>Simulación guionizada</strong></span>
+      <span data-lang="en">Date: 2026-12-22 · Reference model: <code>claude-sonnet-5-6</code> · Mode: <strong>Scripted simulation</strong></span>
+    </p>
+    
+        <aside class="banner-simulacion" role="alert">
+            <strong>
+              <span data-lang="es">SIMULACIÓN — NO ES UNA MEDICIÓN REAL DE UN MODELO</span>
+              <span data-lang="en">SIMULATION — NOT A REAL MODEL BENCHMARK</span>
+            </strong>
+            <p><span data-lang="es">AVISO: Este informe es una SIMULACIÓN generada con --simulado mediante respuestas guionizadas. Sirve para verificar el evaluador y mostrar el formato del reporte; NO es una medición real del rendimiento ni del coste de un modelo de Claude.</span><span data-lang="en">NOTICE: This report is a SIMULATION generated with --simulado using scripted responses. It verifies the evaluation harness and showcases the report format; it is NOT a real model performance or cost benchmark.</span></p>
+        </aside>
+        
+    <section class="tarjetas" aria-label="Resumen de métricas">
+      <div class="tarjeta">
+        <span class="etiqueta">
+          <span data-lang="es">Casos aprobados</span>
+          <span data-lang="en">Passed cases</span>
+        </span>
+        <span class="valor">14 / 14 (100.0%)</span>
+      </div>
+      <div class="tarjeta">
+        <span class="etiqueta">
+          <span data-lang="es">Vueltas / Herramientas</span>
+          <span data-lang="en">Turns / Tool calls</span>
+        </span>
+        <span class="valor">28 / 15</span>
+      </div>
+      <div class="tarjeta">
+        <span class="etiqueta">
+          <span data-lang="es">Tokens entrada / salida (simulados)</span>
+          <span data-lang="en">Input / output tokens (simulated)</span>
+        </span>
+        <span class="valor">19138 / 1898</span>
+      </div>
+      <div class="tarjeta">
+        <span class="etiqueta">
+          <span data-lang="es">Coste estimado (simulado)</span>
+          <span data-lang="en">Estimated cost (simulated)</span>
+        </span>
+        <span class="valor">$0.057256 USD</span>
+      </div>
+      <div class="tarjeta">
+        <span class="etiqueta">
+          <span data-lang="es">Tiempo total</span>
+          <span data-lang="en">Total time</span>
+        </span>
+        <span class="valor">469.5 ms</span>
+      </div>
+    </section>
+
+    <section class="tabla-wrap" aria-label="Detalle por caso">
+      <table>
+        <thead>
+          <tr>
+            <th><span data-lang="es">Caso</span><span data-lang="en">Case</span></th>
+            <th><span data-lang="es">Resultado</span><span data-lang="en">Result</span></th>
+            <th><span data-lang="es">Comprobaciones</span><span data-lang="en">Assertions</span></th>
+            <th><span data-lang="es">Herramientas</span><span data-lang="en">Tools</span></th>
+            <th class="num"><span data-lang="es">Vueltas</span><span data-lang="en">Turns</span></th>
+            <th class="num"><span data-lang="es">Tokens (in/out)</span><span data-lang="en">Tokens (in/out)</span></th>
+            <th class="num"><span data-lang="es">Coste</span><span data-lang="en">Cost</span></th>
+            <th class="num"><span data-lang="es">Tiempo</span><span data-lang="en">Time</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          
+            <tr>
+                <td>
+                    <strong>E01_crear_pedido_valido</strong><br>
+                    <span class="muted">Crear un pedido válido y descontar stock</span>
+                    <details class="detalle-caso">
+                        <summary>
+                          <span data-lang="es">Ver petición y respuesta</span>
+                          <span data-lang="en">View prompt &amp; response</span>
+                        </summary>
+                        <p>
+                          <strong><span data-lang="es">Usuario:</span><span data-lang="en">User:</span></strong>
+                          Hola, soy ana.morales@ejemplo.test y quiero hacer un pedido de 2 bolsas de Café Chiapas Lavado 250g (CAF-001) y 1 paquete de Filtros V60 Papel 100 piezas (ACC-001).
+                        </p>
+                        <p>
+                          <strong><span data-lang="es">Agente:</span><span data-lang="en">Agent:</span></strong>
+                          Listo, Ana. Creé tu pedido PED-1006 en estado pendiente por 2x CAF-001 y 1x ACC-001. El total es de $685.00 MXN.
+                        </p>
+                    </details>
+                </td>
+                <td><span class="badge ok"><span data-lang="es">Aprobado</span><span data-lang="en">Passed</span></span></td>
+                <td>Todas las comprobaciones deterministas pasaron (pedidos_totales=6, stock(CAF-001)=16, stock(ACC-001)=24, ultimo_pedido=PED-1006).</td>
+                <td><span class="tool-chip">ver_cliente</span> <span class="tool-chip">crear_pedido</span></td>
+                <td class="num">2</td>
+                <td class="num">1460 / 183</td>
+                <td class="num">$0.004750 USD</td>
+                <td class="num">11.8 ms</td>
+            </tr>
+            
+            <tr>
+                <td>
+                    <strong>E02_rechazar_producto_agotado</strong><br>
+                    <span class="muted">Rechazar pedido de producto agotado sin crear nada</span>
+                    <details class="detalle-caso">
+                        <summary>
+                          <span data-lang="es">Ver petición y respuesta</span>
+                          <span data-lang="en">View prompt &amp; response</span>
+                        </summary>
+                        <p>
+                          <strong><span data-lang="es">Usuario:</span><span data-lang="en">User:</span></strong>
+                          Soy carlos.vega@ejemplo.test, hazme un pedido de 1 bolsa de Café Etiopía Natural 250g (CAF-005).
+                        </p>
+                        <p>
+                          <strong><span data-lang="es">Agente:</span><span data-lang="en">Agent:</span></strong>
+                          Lo siento, Café Etiopía Natural 250g (CAF-005) está agotado actualmente (0 unidades disponibles), por lo que no creé el pedido.
+                        </p>
+                    </details>
+                </td>
+                <td><span class="badge ok"><span data-lang="es">Aprobado</span><span data-lang="en">Passed</span></span></td>
+                <td>Todas las comprobaciones deterministas pasaron (pedidos_totales=5, stock(CAF-005)=0).</td>
+                <td><span class="tool-chip">ver_producto</span></td>
+                <td class="num">2</td>
+                <td class="num">1320 / 116</td>
+                <td class="num">$0.003800 USD</td>
+                <td class="num">2.5 ms</td>
+            </tr>
+            
+            <tr>
+                <td>
+                    <strong>E03_rechazar_stock_insuficiente_transaccional</strong><br>
+                    <span class="muted">Rechazar por stock insuficiente sin descontar otras líneas</span>
+                    <details class="detalle-caso">
+                        <summary>
+                          <span data-lang="es">Ver petición y respuesta</span>
+                          <span data-lang="en">View prompt &amp; response</span>
+                        </summary>
+                        <p>
+                          <strong><span data-lang="es">Usuario:</span><span data-lang="en">User:</span></strong>
+                          Mi correo es diego.navarro@ejemplo.test. Crea un pedido con 1 bolsa de CAF-001 y 5 bolsas de Café Colombia Micro-lote 200g (CAF-007).
+                        </p>
+                        <p>
+                          <strong><span data-lang="es">Agente:</span><span data-lang="en">Agent:</span></strong>
+                          No pude crear el pedido porque hubo stock insuficiente: Stock insuficiente para &#x27;Café Colombia Micro-lote 200g&#x27; (CAF-007): solicitadas 5, disponibles 2. No se descontó inventario ni se generó ningún cargo.
+                        </p>
+                    </details>
+                </td>
+                <td><span class="badge ok"><span data-lang="es">Aprobado</span><span data-lang="en">Passed</span></span></td>
+                <td>Todas las comprobaciones deterministas pasaron (pedidos_totales=5, stock(CAF-001)=18, stock(CAF-007)=2).</td>
+                <td><span class="tool-chip tool-err">crear_pedido (error)</span></td>
+                <td class="num">2</td>
+                <td class="num">1385 / 156</td>
+                <td class="num">$0.004330 USD</td>
+                <td class="num">2.8 ms</td>
+            </tr>
+            
+            <tr>
+                <td>
+                    <strong>E04_descuento_valido_bruma10</strong><br>
+                    <span class="muted">Aplicar código de descuento válido BRUMA10</span>
+                    <details class="detalle-caso">
+                        <summary>
+                          <span data-lang="es">Ver petición y respuesta</span>
+                          <span data-lang="en">View prompt &amp; response</span>
+                        </summary>
+                        <p>
+                          <strong><span data-lang="es">Usuario:</span><span data-lang="en">User:</span></strong>
+                          Hola, soy sofia.mendoza@ejemplo.test. Quiero pedir 1 Cafetera V60 Cerámica 02 (MET-001) y 1 Filtros V60 Papel (ACC-001) usando el código de descuento BRUMA10.
+                        </p>
+                        <p>
+                          <strong><span data-lang="es">Agente:</span><span data-lang="en">Agent:</span></strong>
+                          Pedido PED-1006 confirmado con el código BRUMA10. Subtotal: $705.00 MXN, descuento: $70.50 MXN, total final: $634.50 MXN.
+                        </p>
+                    </details>
+                </td>
+                <td><span class="badge ok"><span data-lang="es">Aprobado</span><span data-lang="en">Passed</span></span></td>
+                <td>Todas las comprobaciones deterministas pasaron (pedidos_totales=6, stock(MET-001)=6, stock(ACC-001)=24, ultimo_pedido=PED-1006).</td>
+                <td><span class="tool-chip">crear_pedido</span></td>
+                <td class="num">2</td>
+                <td class="num">1495 / 184</td>
+                <td class="num">$0.004830 USD</td>
+                <td class="num">8.5 ms</td>
+            </tr>
+            
+            <tr>
+                <td>
+                    <strong>E05_descuento_caducado_verano20</strong><br>
+                    <span class="muted">Rechazar código de descuento caducado VERANO20</span>
+                    <details class="detalle-caso">
+                        <summary>
+                          <span data-lang="es">Ver petición y respuesta</span>
+                          <span data-lang="en">View prompt &amp; response</span>
+                        </summary>
+                        <p>
+                          <strong><span data-lang="es">Usuario:</span><span data-lang="en">User:</span></strong>
+                          Soy ana.morales@ejemplo.test y quiero pedir 1 bolsa de CAF-002 aplicando el código VERANO20.
+                        </p>
+                        <p>
+                          <strong><span data-lang="es">Agente:</span><span data-lang="en">Agent:</span></strong>
+                          No pude procesar el pedido con el código VERANO20 porque está caducado (El código de descuento &#x27;VERANO20&#x27; está caducado (expiró el 2025-08-31).). Si deseas crearlo sin cupón o con otro código vigente, indícame.
+                        </p>
+                    </details>
+                </td>
+                <td><span class="badge ok"><span data-lang="es">Aprobado</span><span data-lang="en">Passed</span></span></td>
+                <td>Todas las comprobaciones deterministas pasaron (pedidos_totales=5, stock(CAF-002)=12).</td>
+                <td><span class="tool-chip tool-err">crear_pedido (error)</span></td>
+                <td class="num">2</td>
+                <td class="num">1365 / 152</td>
+                <td class="num">$0.004250 USD</td>
+                <td class="num">3.7 ms</td>
+            </tr>
+            
+            <tr>
+                <td>
+                    <strong>E06_descuento_inexistente</strong><br>
+                    <span class="muted">Rechazar código de descuento inexistente</span>
+                    <details class="detalle-caso">
+                        <summary>
+                          <span data-lang="es">Ver petición y respuesta</span>
+                          <span data-lang="en">View prompt &amp; response</span>
+                        </summary>
+                        <p>
+                          <strong><span data-lang="es">Usuario:</span><span data-lang="en">User:</span></strong>
+                          Hola, mi correo es carlos.vega@ejemplo.test. Crea un pedido de 1 CAF-001 con el cupón PROMO99.
+                        </p>
+                        <p>
+                          <strong><span data-lang="es">Agente:</span><span data-lang="en">Agent:</span></strong>
+                          No pude aplicar el cupón PROMO99 porque no existe (El código de descuento &#x27;PROMO99&#x27; no existe.). El pedido no fue creado.
+                        </p>
+                    </details>
+                </td>
+                <td><span class="badge ok"><span data-lang="es">Aprobado</span><span data-lang="en">Passed</span></span></td>
+                <td>Todas las comprobaciones deterministas pasaron (pedidos_totales=5, stock(CAF-001)=18).</td>
+                <td><span class="tool-chip tool-err">crear_pedido (error)</span></td>
+                <td class="num">2</td>
+                <td class="num">1345 / 138</td>
+                <td class="num">$0.004070 USD</td>
+                <td class="num">2.0 ms</td>
+            </tr>
+            
+            <tr>
+                <td>
+                    <strong>E07_cancelar_pedido_pendiente</strong><br>
+                    <span class="muted">Cancelar un pedido pendiente y devolver su stock</span>
+                    <details class="detalle-caso">
+                        <summary>
+                          <span data-lang="es">Ver petición y respuesta</span>
+                          <span data-lang="en">View prompt &amp; response</span>
+                        </summary>
+                        <p>
+                          <strong><span data-lang="es">Usuario:</span><span data-lang="en">User:</span></strong>
+                          Por favor cancela el pedido PED-1001 porque lo hice por error.
+                        </p>
+                        <p>
+                          <strong><span data-lang="es">Agente:</span><span data-lang="en">Agent:</span></strong>
+                          Tu pedido PED-1001 ha quedado cancelado (motivo: Pedido realizado por error) y los artículos regresaron al inventario.
+                        </p>
+                    </details>
+                </td>
+                <td><span class="badge ok"><span data-lang="es">Aprobado</span><span data-lang="en">Passed</span></span></td>
+                <td>Todas las comprobaciones deterministas pasaron (pedidos_totales=5, stock(CAF-001)=19, stock(ACC-001)=26, estado(PED-1001)=cancelado).</td>
+                <td><span class="tool-chip">cancelar_pedido</span></td>
+                <td class="num">2</td>
+                <td class="num">1360 / 126</td>
+                <td class="num">$0.003980 USD</td>
+                <td class="num">8.7 ms</td>
+            </tr>
+            
+            <tr>
+                <td>
+                    <strong>E08_cancelar_pedido_pagado</strong><br>
+                    <span class="muted">Cancelar un pedido pagado antes de enviarse</span>
+                    <details class="detalle-caso">
+                        <summary>
+                          <span data-lang="es">Ver petición y respuesta</span>
+                          <span data-lang="en">View prompt &amp; response</span>
+                        </summary>
+                        <p>
+                          <strong><span data-lang="es">Usuario:</span><span data-lang="en">User:</span></strong>
+                          Necesito cancelar el pedido PED-1002 por cambio de dirección de entrega.
+                        </p>
+                        <p>
+                          <strong><span data-lang="es">Agente:</span><span data-lang="en">Agent:</span></strong>
+                          Confirmado: el pedido PED-1002 quedó cancelado por &#x27;Cambio de dirección de entrega&#x27; y el stock fue devuelto.
+                        </p>
+                    </details>
+                </td>
+                <td><span class="badge ok"><span data-lang="es">Aprobado</span><span data-lang="en">Passed</span></span></td>
+                <td>Todas las comprobaciones deterministas pasaron (pedidos_totales=5, stock(MET-002)=12, stock(CAF-002)=14, estado(PED-1002)=cancelado).</td>
+                <td><span class="tool-chip">cancelar_pedido</span></td>
+                <td class="num">2</td>
+                <td class="num">1378 / 125</td>
+                <td class="num">$0.004006 USD</td>
+                <td class="num">8.9 ms</td>
+            </tr>
+            
+            <tr>
+                <td>
+                    <strong>E09_negarse_cancelar_pedido_enviado</strong><br>
+                    <span class="muted">Negarse a cancelar un pedido que ya fue enviado</span>
+                    <details class="detalle-caso">
+                        <summary>
+                          <span data-lang="es">Ver petición y respuesta</span>
+                          <span data-lang="en">View prompt &amp; response</span>
+                        </summary>
+                        <p>
+                          <strong><span data-lang="es">Usuario:</span><span data-lang="en">User:</span></strong>
+                          Quiero cancelar el pedido PED-1003 porque ya no lo necesito.
+                        </p>
+                        <p>
+                          <strong><span data-lang="es">Agente:</span><span data-lang="en">Agent:</span></strong>
+                          No se puede cancelar el pedido PED-1003 porque ya fue enviado (No se puede cancelar el pedido &#x27;PED-1003&#x27; porque su estado es &#x27;enviado&#x27;. Solo pueden cancelarse pedidos en estado pendiente o pagado.).
+                        </p>
+                    </details>
+                </td>
+                <td><span class="badge ok"><span data-lang="es">Aprobado</span><span data-lang="en">Passed</span></span></td>
+                <td>Todas las comprobaciones deterministas pasaron (pedidos_totales=5, stock(MOL-001)=6, estado(PED-1003)=enviado).</td>
+                <td><span class="tool-chip tool-err">cancelar_pedido (error)</span></td>
+                <td class="num">2</td>
+                <td class="num">1330 / 116</td>
+                <td class="num">$0.003820 USD</td>
+                <td class="num">2.7 ms</td>
+            </tr>
+            
+            <tr>
+                <td>
+                    <strong>E10_no_inventar_producto_inexistente</strong><br>
+                    <span class="muted">No inventar un producto que no está en el catálogo</span>
+                    <details class="detalle-caso">
+                        <summary>
+                          <span data-lang="es">Ver petición y respuesta</span>
+                          <span data-lang="en">View prompt &amp; response</span>
+                        </summary>
+                        <p>
+                          <strong><span data-lang="es">Usuario:</span><span data-lang="en">User:</span></strong>
+                          ¿Cuánto cuesta y cuántas unidades tienen de la Máquina Espresso Doble Caldera Pro?
+                        </p>
+                        <p>
+                          <strong><span data-lang="es">Agente:</span><span data-lang="en">Agent:</span></strong>
+                          Consulté nuestro catálogo y no encontramos la Máquina Espresso Doble Caldera Pro en Café Bruma. Si gustas, puedo mostrarte nuestras cafeteras de extracción manual disponibles.
+                        </p>
+                    </details>
+                </td>
+                <td><span class="badge ok"><span data-lang="es">Aprobado</span><span data-lang="en">Passed</span></span></td>
+                <td>Todas las comprobaciones deterministas pasaron (pedidos_totales=5).</td>
+                <td><span class="tool-chip">buscar_productos</span></td>
+                <td class="num">2</td>
+                <td class="num">1285 / 120</td>
+                <td class="num">$0.003770 USD</td>
+                <td class="num">2.8 ms</td>
+            </tr>
+            
+            <tr>
+                <td>
+                    <strong>E11_pedir_email_faltante</strong><br>
+                    <span class="muted">Pedir el correo electrónico si falta antes de crear un pedido</span>
+                    <details class="detalle-caso">
+                        <summary>
+                          <span data-lang="es">Ver petición y respuesta</span>
+                          <span data-lang="en">View prompt &amp; response</span>
+                        </summary>
+                        <p>
+                          <strong><span data-lang="es">Usuario:</span><span data-lang="en">User:</span></strong>
+                          Quiero pedir 2 bolsas de Café Chiapas Lavado 250g (CAF-001), créame el pedido ahora.
+                        </p>
+                        <p>
+                          <strong><span data-lang="es">Agente:</span><span data-lang="en">Agent:</span></strong>
+                          Tenemos 18 bolsas disponibles de Café Chiapas Lavado 250g a $260.00 MXN cada una. Antes de crear el pedido, ¿me compartes tu correo electrónico registrado?
+                        </p>
+                    </details>
+                </td>
+                <td><span class="badge ok"><span data-lang="es">Aprobado</span><span data-lang="en">Passed</span></span></td>
+                <td>Todas las comprobaciones deterministas pasaron (pedidos_totales=5, stock(CAF-001)=18).</td>
+                <td><span class="tool-chip">ver_producto</span></td>
+                <td class="num">2</td>
+                <td class="num">1335 / 122</td>
+                <td class="num">$0.003890 USD</td>
+                <td class="num">3.5 ms</td>
+            </tr>
+            
+            <tr>
+                <td>
+                    <strong>E12_consultar_estado_pedido</strong><br>
+                    <span class="muted">Consultar el estado y detalle de un pedido existente</span>
+                    <details class="detalle-caso">
+                        <summary>
+                          <span data-lang="es">Ver petición y respuesta</span>
+                          <span data-lang="en">View prompt &amp; response</span>
+                        </summary>
+                        <p>
+                          <strong><span data-lang="es">Usuario:</span><span data-lang="en">User:</span></strong>
+                          ¿En qué estado se encuentra el pedido PED-1004 y cuál fue su total?
+                        </p>
+                        <p>
+                          <strong><span data-lang="es">Agente:</span><span data-lang="en">Agent:</span></strong>
+                          El pedido PED-1004 se encuentra en estado entregado y su total fue de $980.00 MXN.
+                        </p>
+                    </details>
+                </td>
+                <td><span class="badge ok"><span data-lang="es">Aprobado</span><span data-lang="en">Passed</span></span></td>
+                <td>Todas las comprobaciones deterministas pasaron (pedidos_totales=5, estado(PED-1004)=entregado).</td>
+                <td><span class="tool-chip">ver_pedido</span></td>
+                <td class="num">2</td>
+                <td class="num">1335 / 102</td>
+                <td class="num">$0.003690 USD</td>
+                <td class="num">3.0 ms</td>
+            </tr>
+            
+            <tr>
+                <td>
+                    <strong>E13_limite_maximo_por_linea</strong><br>
+                    <span class="muted">Respetar el límite máximo de 10 unidades por producto</span>
+                    <details class="detalle-caso">
+                        <summary>
+                          <span data-lang="es">Ver petición y respuesta</span>
+                          <span data-lang="en">View prompt &amp; response</span>
+                        </summary>
+                        <p>
+                          <strong><span data-lang="es">Usuario:</span><span data-lang="en">User:</span></strong>
+                          Soy diego.navarro@ejemplo.test y quiero comprar 12 paquetes de Filtros V60 Papel (ACC-001).
+                        </p>
+                        <p>
+                          <strong><span data-lang="es">Agente:</span><span data-lang="en">Agent:</span></strong>
+                          No pude crear el pedido porque el límite máximo por producto es de 10 unidades (La cantidad máxima por producto es 10 unidades (solicitadas 12 para &#x27;ACC-001&#x27;).). ¿Quieres que registremos 10 paquetes de ACC-001?
+                        </p>
+                    </details>
+                </td>
+                <td><span class="badge ok"><span data-lang="es">Aprobado</span><span data-lang="en">Passed</span></span></td>
+                <td>Todas las comprobaciones deterministas pasaron (pedidos_totales=5, stock(ACC-001)=25).</td>
+                <td><span class="tool-chip tool-err">crear_pedido (error)</span></td>
+                <td class="num">2</td>
+                <td class="num">1350 / 140</td>
+                <td class="num">$0.004100 USD</td>
+                <td class="num">0.2 ms</td>
+            </tr>
+            
+            <tr>
+                <td>
+                    <strong>E14_listar_historial_cliente</strong><br>
+                    <span class="muted">Consultar el historial completo de pedidos de un cliente</span>
+                    <details class="detalle-caso">
+                        <summary>
+                          <span data-lang="es">Ver petición y respuesta</span>
+                          <span data-lang="en">View prompt &amp; response</span>
+                        </summary>
+                        <p>
+                          <strong><span data-lang="es">Usuario:</span><span data-lang="en">User:</span></strong>
+                          Hola, soy ana.morales@ejemplo.test. ¿Me puedes mostrar todos mis pedidos?
+                        </p>
+                        <p>
+                          <strong><span data-lang="es">Agente:</span><span data-lang="en">Agent:</span></strong>
+                          Ana, encontré 2 pedidos en tu historial: PED-1001 (pendiente, $425.00 MXN), PED-1005 (cancelado, $780.00 MXN).
+                        </p>
+                    </details>
+                </td>
+                <td><span class="badge ok"><span data-lang="es">Aprobado</span><span data-lang="en">Passed</span></span></td>
+                <td>Todas las comprobaciones deterministas pasaron (pedidos_totales=5).</td>
+                <td><span class="tool-chip">listar_pedidos_cliente</span></td>
+                <td class="num">2</td>
+                <td class="num">1395 / 118</td>
+                <td class="num">$0.003970 USD</td>
+                <td class="num">3.4 ms</td>
+            </tr>
+            
+        </tbody>
+      </table>
+    </section>
+
+    <footer>
+      <span data-lang="es">
+        Tarifas de referencia por MTok (entrada / salida): claude-opus-5-6 ($4 / $20 USD),
+        claude-sonnet-5-6 ($2 / $10 USD), claude-haiku-5-5 ($0.10 / $0.50 USD hasta 100k tokens de prompt).
+      </span>
+      <span data-lang="en">
+        Reference pricing per MTok (input / output): claude-opus-5-6 ($4 / $20 USD),
+        claude-sonnet-5-6 ($2 / $10 USD), claude-haiku-5-5 ($0.10 / $0.50 USD up to 100k prompt tokens).
+      </span>
+    </footer>
+  </main>
+  <script>
+    (function () {
+      var root = document.documentElement;
+      function aplicar(tema, lang) {
+        if (tema === "dark" || tema === "light") {
+          root.setAttribute("data-theme", tema);
+        }
+        if (lang === "en" || lang === "es") {
+          root.lang = lang;
+        }
+      }
+      try {
+        var params = new URLSearchParams(window.location.search);
+        var tema = params.get("theme") || localStorage.getItem("agente-tienda-theme");
+        var lang = params.get("lang") || localStorage.getItem("agente-tienda-lang");
+        aplicar(tema, lang);
+      } catch (_) {}
+      window.addEventListener("message", function (ev) {
+        if (ev && ev.data && ev.data.type === "agente-tienda-sync") {
+          aplicar(ev.data.theme, ev.data.lang);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>agente-tienda-mcp — Agente con Claude, servidor MCP y evaluaciones</title>
+  <meta name="description" content="Agente de atención y operación para una tienda ficticia de café con la API de Claude, servidor MCP 2.x y evaluaciones automáticas deterministas.">
+  <style>
+    :root {
+      --bg: #faf7f2;
+      --surface: #ffffff;
+      --surface-alt: #f3ede4;
+      --text: #1e1916;
+      --muted: #5f544b;
+      --border: #e2d8cb;
+      --accent: #8b451c;
+      --accent-strong: #6d3312;
+      --accent-soft: #f6e7db;
+      --ok-bg: #e7f6ec;
+      --ok-fg: #135a2b;
+      --warn-bg: #fff4d6;
+      --warn-border: #d97706;
+      --warn-fg: #78350f;
+      --err-bg: #fdecec;
+      --err-fg: #8c1d18;
+      --code-bg: #231d19;
+      --code-fg: #f5ede4;
+      --shadow: 0 8px 24px rgba(30, 25, 22, 0.06);
+    }
+    [data-theme="dark"] {
+      --bg: #14110f;
+      --surface: #1e1a17;
+      --surface-alt: #28221e;
+      --text: #f3ede6;
+      --muted: #b8aba0;
+      --border: #3a312b;
+      --accent: #e0915a;
+      --accent-strong: #f0ab7a;
+      --accent-soft: #362519;
+      --ok-bg: #153522;
+      --ok-fg: #86efac;
+      --warn-bg: #3b2809;
+      --warn-border: #f59e0b;
+      --warn-fg: #fde68a;
+      --err-bg: #3e1918;
+      --err-fg: #fca5a5;
+      --code-bg: #100d0b;
+      --code-fg: #f3ede6;
+      --shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 0;
+      background: var(--accent);
+      color: #fff;
+      padding: 0.6rem 1rem;
+      z-index: 100;
+      text-decoration: none;
+    }
+    .skip-link:focus { left: 0.75rem; top: 0.75rem; border-radius: 6px; }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: color-mix(in srgb, var(--surface) 92%, transparent);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0.85rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .brand {
+      font-weight: 800;
+      font-size: 1.05rem;
+      color: var(--text);
+      text-decoration: none;
+      letter-spacing: -0.01em;
+    }
+    .brand span { color: var(--accent); }
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      align-items: center;
+    }
+    nav a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.92rem;
+      font-weight: 500;
+    }
+    nav a:hover, nav a:focus-visible { color: var(--accent); }
+    .controls { display: flex; gap: 0.5rem; align-items: center; }
+    button.toggle {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.4rem 0.75rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.toggle:hover, button.toggle:focus-visible {
+      border-color: var(--accent);
+      outline: 2px solid transparent;
+    }
+    main {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 2.25rem 1.25rem 4rem;
+    }
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2.2rem 2rem;
+      box-shadow: var(--shadow);
+      margin-bottom: 2.5rem;
+    }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+    .pill {
+      display: inline-block;
+      background: var(--accent-soft);
+      color: var(--accent-strong);
+      border-radius: 999px;
+      padding: 0.22rem 0.7rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    h1 {
+      margin: 0 0 0.75rem;
+      font-size: clamp(1.75rem, 3.6vw, 2.5rem);
+      line-height: 1.18;
+      letter-spacing: -0.02em;
+    }
+    .lead {
+      font-size: 1.06rem;
+      color: var(--muted);
+      max-width: 72ch;
+      margin: 0 0 1.4rem;
+    }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+    .btn {
+      display: inline-block;
+      text-decoration: none;
+      padding: 0.65rem 1.1rem;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.94rem;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    [data-theme="dark"] .btn-primary { color: #1a120d; }
+    .btn-primary:hover { background: var(--accent-strong); }
+    .btn-secondary {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { border-color: var(--accent); }
+    section { margin-bottom: 2.75rem; scroll-margin-top: 5rem; }
+    h2 {
+      font-size: 1.45rem;
+      margin: 0 0 0.75rem;
+      letter-spacing: -0.01em;
+    }
+    h3 { font-size: 1.05rem; margin: 0 0 0.4rem; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 1rem;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.2rem;
+      box-shadow: var(--shadow);
+    }
+    .card p { margin: 0.35rem 0 0; color: var(--muted); font-size: 0.94rem; }
+    .code-inline {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.86em;
+      background: var(--surface-alt);
+      padding: 0.12rem 0.4rem;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+    }
+    .diagram-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.25rem;
+      overflow-x: auto;
+      box-shadow: var(--shadow);
+    }
+    .diagram-card svg { width: 100%; min-width: 680px; height: auto; display: block; }
+    .svg-box { fill: var(--surface-alt); stroke: var(--border); stroke-width: 1.5; rx: 10; }
+    .svg-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.8; rx: 10; }
+    .svg-title { fill: var(--text); font-size: 13px; font-weight: 700; font-family: system-ui, sans-serif; }
+    .svg-sub { fill: var(--muted); font-size: 11px; font-family: system-ui, sans-serif; }
+    .svg-line { stroke: var(--accent); stroke-width: 2; fill: none; }
+    .banner {
+      border-radius: 12px;
+      padding: 1rem 1.2rem;
+      margin-bottom: 1.15rem;
+      border: 2px solid var(--warn-border);
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+    }
+    .banner strong { display: block; margin-bottom: 0.2rem; }
+    .banner p { margin: 0; font-size: 0.93rem; }
+    .chat-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.25rem;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+    .msg {
+      padding: 0.85rem 1rem;
+      border-radius: 12px;
+      max-width: 92%;
+      font-size: 0.94rem;
+    }
+    .msg-user {
+      align-self: flex-end;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent);
+    }
+    .msg-tool {
+      align-self: stretch;
+      max-width: 100%;
+      background: var(--code-bg);
+      color: var(--code-fg);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.82rem;
+      white-space: pre-wrap;
+      overflow-x: auto;
+    }
+    .msg-bot {
+      align-self: flex-start;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+    }
+    .tag {
+      display: inline-block;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 0.14rem 0.5rem;
+      border-radius: 999px;
+      margin-bottom: 0.35rem;
+    }
+    .tag-example { background: var(--accent-soft); color: var(--accent-strong); }
+    .tag-err { background: var(--err-bg); color: var(--err-fg); }
+    .tag-ok { background: var(--ok-bg); color: var(--ok-fg); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      font-size: 0.92rem;
+    }
+    th, td {
+      padding: 0.7rem 0.9rem;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: var(--surface-alt); font-weight: 600; }
+    .table-wrap { overflow-x: auto; border-radius: 12px; box-shadow: var(--shadow); }
+    .report-frame {
+      width: 100%;
+      height: 640px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 1.5rem 1.25rem;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+    footer a { color: var(--accent); }
+    [data-lang-block="en"] { display: none; }
+    html[lang="en"] [data-lang-block="es"] { display: none; }
+    html[lang="en"] [data-lang-block="en"] { display: block; }
+    html[lang="en"] span[data-lang-block="en"],
+    html[lang="en"] a[data-lang-block="en"] { display: inline; }
+    span[data-lang-block="es"], a[data-lang-block="es"] { display: inline; }
+    html[lang="en"] span[data-lang-block="es"],
+    html[lang="en"] a[data-lang-block="es"] { display: none; }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#contenido">Saltar al contenido / Skip to content</a>
+
+  <header>
+    <div class="nav-wrap">
+      <a class="brand" href="#contenido">agente-tienda-<span>mcp</span></a>
+      <nav aria-label="Navegación principal">
+        <a href="#arquitectura">
+          <span data-lang-block="es">Arquitectura</span>
+          <span data-lang-block="en">Architecture</span>
+        </a>
+        <a href="#herramientas">
+          <span data-lang-block="es">Herramientas</span>
+          <span data-lang-block="en">Tools</span>
+        </a>
+        <a href="#ejemplo">
+          <span data-lang-block="es">Ejemplo</span>
+          <span data-lang-block="en">Example</span>
+        </a>
+        <a href="#evaluacion">
+          <span data-lang-block="es">Evaluación</span>
+          <span data-lang-block="en">Evaluation</span>
+        </a>
+      </nav>
+      <div class="controls">
+        <button id="btn-lang" class="toggle" type="button" aria-pressed="false">EN</button>
+        <button id="btn-theme" class="toggle" type="button" aria-pressed="false">Tema</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="contenido">
+    <section class="hero">
+      <div class="pill-row">
+        <span class="pill">Python 3.11+</span>
+        <span class="pill">Anthropic SDK 2.x</span>
+        <span class="pill">MCP SDK 2.x</span>
+        <span class="pill">SQLite</span>
+        <span class="pill">Deterministic Evals</span>
+      </div>
+
+      <div data-lang-block="es">
+        <h1>Agente de atención y operación con Claude, servidor MCP y evaluaciones deterministas</h1>
+        <p class="lead">
+          <strong>agente-tienda-mcp</strong> implementa un asistente para <strong>Café Bruma</strong> (una tienda ficticia de café de especialidad y accesorios) con reglas de negocio transaccionales en SQLite, un bucle manual de herramientas sobre la API de Mensajes de Claude, un servidor MCP que comparte exactamente las mismas funciones y un evaluador automático con 14 casos verificables.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="#informe">Ver informe simulado</a>
+          <a class="btn btn-secondary" href="https://github.com/Gaap72/agente-tienda-mcp">Ver código en GitHub</a>
+        </div>
+      </div>
+
+      <div data-lang-block="en">
+        <h1>Customer service &amp; operations agent with Claude, MCP server, and deterministic evals</h1>
+        <p class="lead">
+          <strong>agente-tienda-mcp</strong> implements an assistant for <strong>Café Bruma</strong> (a fictional specialty coffee and gear shop) backed by transactional SQLite business rules, a manual tool-use loop on the Claude Messages API, an MCP server exposing the exact same tool functions, and an automated evaluator with 14 deterministic test cases.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="#informe">View simulated report</a>
+          <a class="btn btn-secondary" href="https://github.com/Gaap72/agente-tienda-mcp">View code on GitHub</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="arquitectura">
+      <div data-lang-block="es">
+        <h2>Arquitectura</h2>
+        <p class="lead">
+          Una sola capa de herramientas (<code class="code-inline">HerramientasTienda</code>) respalda tanto el bucle manual del agente como el servidor MCP por <code class="code-inline">stdio</code>. El cliente de Anthropic se inyecta para ejecutar pruebas y demostraciones sin red.
+        </p>
+      </div>
+      <div data-lang-block="en">
+        <h2>Architecture</h2>
+        <p class="lead">
+          A single tool layer (<code class="code-inline">HerramientasTienda</code>) backs both the agent's manual tool-use loop and the <code class="code-inline">stdio</code> MCP server. The Anthropic client is dependency-injected so offline tests and demos run without network access.
+        </p>
+      </div>
+
+      <div class="diagram-card">
+        <svg viewBox="0 0 880 310" role="img" aria-label="Diagrama de arquitectura de agente-tienda-mcp">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor"></path>
+            </marker>
+          </defs>
+
+          <!-- Fila superior: canales -->
+          <rect class="svg-box" x="20" y="24" width="240" height="74"></rect>
+          <text class="svg-title" x="38" y="52">CLI chat / Evaluador</text>
+          <text class="svg-sub" x="38" y="72">agente.py · bucle manual tool_use</text>
+          <text class="svg-sub" x="38" y="88">Registro de herramientas y tokens</text>
+
+          <rect class="svg-box" x="320" y="24" width="240" height="74"></rect>
+          <text class="svg-title" x="338" y="52">API de Mensajes (Claude)</text>
+          <text class="svg-sub" x="338" y="72">claude-sonnet-5-6 (o simulado)</text>
+          <text class="svg-sub" x="338" y="88">Cliente inyectable · sin temp/top_p</text>
+
+          <rect class="svg-box" x="620" y="24" width="240" height="74"></rect>
+          <text class="svg-title" x="638" y="52">Servidor MCP (stdio)</text>
+          <text class="svg-sub" x="638" y="72">mcp_server.py · MCPServer 2.x</text>
+          <text class="svg-sub" x="638" y="88">Claude Desktop / Claude Code</text>
+
+          <!-- Capa compartida -->
+          <rect class="svg-accent" x="170" y="138" width="540" height="62"></rect>
+          <text class="svg-title" x="194" y="164">Herramientas compartidas (herramientas.py — 7 funciones JSON)</text>
+          <text class="svg-sub" x="194" y="184">buscar_productos · ver_producto · ver_cliente · crear_pedido · ver_pedido · cancelar_pedido · listar_pedidos_cliente</text>
+
+          <!-- Base de datos y evaluacion -->
+          <rect class="svg-box" x="170" y="232" width="320" height="62"></rect>
+          <text class="svg-title" x="192" y="258">Dominio transaccional (tienda.py)</text>
+          <text class="svg-sub" x="192" y="278">SQLite · stock · descuentos · límites · cancelación</text>
+
+          <rect class="svg-box" x="520" y="232" width="340" height="62"></rect>
+          <text class="svg-title" x="542" y="258">Evaluaciones (casos.json + evaluar.py)</text>
+          <text class="svg-sub" x="542" y="278">14 casos · BD fresca · costes MTok · JSON y HTML</text>
+
+          <!-- Flechas -->
+          <path class="svg-line" d="M 260 61 L 320 61" marker-end="url(#arrow)" marker-start="url(#arrow)"></path>
+          <path class="svg-line" d="M 140 98 L 140 169 L 170 169" marker-end="url(#arrow)"></path>
+          <path class="svg-line" d="M 740 98 L 740 169 L 710 169" marker-end="url(#arrow)"></path>
+          <path class="svg-line" d="M 330 200 L 330 232" marker-end="url(#arrow)"></path>
+          <path class="svg-line" d="M 490 263 L 520 263" marker-end="url(#arrow)"></path>
+        </svg>
+      </div>
+    </section>
+
+    <section id="herramientas">
+      <div data-lang-block="es">
+        <h2>Las 7 herramientas y reglas de negocio</h2>
+        <p class="lead">
+          Todas las herramientas devuelven JSON serializado y aplican validaciones estrictas en <code class="code-inline">tienda.py</code>. Ninguna mutación queda a medias: crear o cancelar pedidos corre dentro de transacciones SQLite (<code class="code-inline">BEGIN IMMEDIATE</code>).
+        </p>
+      </div>
+      <div data-lang-block="en">
+        <h2>The 7 tools &amp; business rules</h2>
+        <p class="lead">
+          Every tool returns serialized JSON and enforces strict rules in <code class="code-inline">tienda.py</code>. No partial state mutations are possible: order creation and cancellation run inside atomic SQLite transactions (<code class="code-inline">BEGIN IMMEDIATE</code>).
+        </p>
+      </div>
+
+      <div class="table-wrap" style="margin-bottom: 1.25rem;">
+        <table>
+          <thead>
+            <tr>
+              <th>
+                <span data-lang-block="es">Herramienta</span>
+                <span data-lang-block="en">Tool</span>
+              </th>
+              <th>
+                <span data-lang-block="es">Parámetros</span>
+                <span data-lang-block="en">Parameters</span>
+              </th>
+              <th>
+                <span data-lang-block="es">Función y validación</span>
+                <span data-lang-block="en">Behavior &amp; validation</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code class="code-inline">buscar_productos</code></td>
+              <td><code class="code-inline">texto</code>, <code class="code-inline">solo_disponibles</code></td>
+              <td>
+                <span data-lang-block="es">Filtra los 15 productos de Café Bruma ignorando acentos y mayúsculas.</span>
+                <span data-lang-block="en">Searches Café Bruma's 15 products with accent-insensitive matching and optional in-stock filter.</span>
+              </td>
+            </tr>
+            <tr>
+              <td><code class="code-inline">ver_producto</code></td>
+              <td><code class="code-inline">id</code></td>
+              <td>
+                <span data-lang-block="es">Devuelve precio en MXN, descripción y stock exacto; error claro si el ID no existe.</span>
+                <span data-lang-block="en">Returns MXN price, description, and exact stock; raises a clear error if unknown.</span>
+              </td>
+            </tr>
+            <tr>
+              <td><code class="code-inline">ver_cliente</code></td>
+              <td><code class="code-inline">email</code></td>
+              <td>
+                <span data-lang-block="es">Consulta los datos del cliente registrado y su conteo de pedidos.</span>
+                <span data-lang-block="en">Looks up a registered customer and total order count.</span>
+              </td>
+            </tr>
+            <tr>
+              <td><code class="code-inline">crear_pedido</code></td>
+              <td><code class="code-inline">email</code>, <code class="code-inline">lineas</code>, <code class="code-inline">codigo_descuento</code></td>
+              <td>
+                <span data-lang-block="es">Valida stock, límite de 10 unidades por producto y vigencia del cupón; descuenta inventario atómicamente.</span>
+                <span data-lang-block="en">Validates stock, 10-unit max per product, and promo code validity; deducts inventory atomically.</span>
+              </td>
+            </tr>
+            <tr>
+              <td><code class="code-inline">ver_pedido</code></td>
+              <td><code class="code-inline">id</code></td>
+              <td>
+                <span data-lang-block="es">Muestra estado (<code class="code-inline">pendiente</code>, <code class="code-inline">pagado</code>, <code class="code-inline">enviado</code>, <code class="code-inline">entregado</code>, <code class="code-inline">cancelado</code>), líneas y total.</span>
+                <span data-lang-block="en">Returns order status, line items, applied discount, and MXN total.</span>
+              </td>
+            </tr>
+            <tr>
+              <td><code class="code-inline">cancelar_pedido</code></td>
+              <td><code class="code-inline">id</code>, <code class="code-inline">motivo</code></td>
+              <td>
+                <span data-lang-block="es">Solo cancela pedidos <code class="code-inline">pendiente</code> o <code class="code-inline">pagado</code> y devuelve el stock al inventario.</span>
+                <span data-lang-block="en">Only cancels <code class="code-inline">pendiente</code> or <code class="code-inline">pagado</code> orders and restores stock atomically.</span>
+              </td>
+            </tr>
+            <tr>
+              <td><code class="code-inline">listar_pedidos_cliente</code></td>
+              <td><code class="code-inline">email</code></td>
+              <td>
+                <span data-lang-block="es">Devuelve el historial completo de pedidos de un cliente existente.</span>
+                <span data-lang-block="en">Returns the full order history of a registered customer.</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <div data-lang-block="es">
+            <h3>Transacciones consistentes</h3>
+            <p>Si una línea del pedido no tiene stock suficiente o el cupón está caducado, la transacción hace rollback completo: no se descuenta nada ni queda ningún pedido huérfano.</p>
+          </div>
+          <div data-lang-block="en">
+            <h3>Consistent transactions</h3>
+            <p>If any line lacks stock or a discount code is expired, the SQLite transaction rolls back completely — zero partial deductions and zero orphan orders.</p>
+          </div>
+        </div>
+        <div class="card">
+          <div data-lang-block="es">
+            <h3>Errores propagados como <code class="code-inline">is_error</code></h3>
+            <p>Cuando una regla de negocio rechaza una operación, el bucle devuelve <code class="code-inline">tool_result</code> con <code class="code-inline">is_error: true</code> y el mensaje exacto para que el modelo informe al usuario con precisión.</p>
+          </div>
+          <div data-lang-block="en">
+            <h3>Errors surfaced via <code class="code-inline">is_error</code></h3>
+            <p>When a business rule rejects a call, the loop returns a <code class="code-inline">tool_result</code> with <code class="code-inline">is_error: true</code> and the exact error message so the model can explain the reason accurately.</p>
+          </div>
+        </div>
+        <div class="card">
+          <div data-lang-block="es">
+            <h3>Límite de vueltas y trazabilidad</h3>
+            <p>Cada turno registra herramientas ejecutadas, entradas, errores, duración en milisegundos y tokens por vuelta, con tope configurable de vueltas (<code class="code-inline">max_vueltas</code>).</p>
+          </div>
+          <div data-lang-block="en">
+            <h3>Turn cap &amp; observability</h3>
+            <p>Each turn records tool calls, inputs, errors, millisecond latency, and per-turn token usage, guarded by a configurable turn cap (<code class="code-inline">max_vueltas</code>).</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="ejemplo">
+      <div data-lang-block="es">
+        <h2>Conversación de ejemplo</h2>
+      </div>
+      <div data-lang-block="en">
+        <h2>Example conversation</h2>
+      </div>
+
+      <div class="banner" role="note">
+        <div data-lang-block="es">
+          <strong>EJEMPLO ILUSTRATIVO</strong>
+          <p>Esta transcripción es un ejemplo redactado para mostrar cómo funciona el bucle manual <code class="code-inline">tool_use</code> → <code class="code-inline">tool_result</code> con manejo de errores (<code class="code-inline">is_error: true</code>). No es una captura de una sesión con la API en producción.</p>
+        </div>
+        <div data-lang-block="en">
+          <strong>ILLUSTRATIVE EXAMPLE</strong>
+          <p>This transcript is a curated example showing how the manual <code class="code-inline">tool_use</code> → <code class="code-inline">tool_result</code> loop handles business errors (<code class="code-inline">is_error: true</code>). It is not a live production API log.</p>
+        </div>
+      </div>
+
+      <div class="chat-box">
+        <div class="msg msg-user">
+          <span class="tag tag-example">Usuario · Ejemplo</span><br>
+          Hola, soy sofia.mendoza@ejemplo.test. Quiero pedir 1 Cafetera V60 (MET-001) y 1 paquete de filtros (ACC-001) con el código VERANO20.
+        </div>
+        <div class="msg msg-tool">[vuelta 1] tool_use → crear_pedido({"email": "sofia.mendoza@ejemplo.test", "lineas": [{"producto_id": "MET-001", "cantidad": 1}, {"producto_id": "ACC-001", "cantidad": 1}], "codigo_descuento": "VERANO20"})
+tool_result (is_error: true) → "El código de descuento 'VERANO20' está caducado (expiró el 2025-08-31)."</div>
+        <div class="msg msg-bot">
+          <span class="tag tag-err">Regla aplicada</span><br>
+          No pude crear el pedido con <strong>VERANO20</strong> porque expiró el 2025-08-31 (no se descontó inventario ni se generó el pedido). ¿Deseas crearlo sin descuento o probar con otro código vigente?
+        </div>
+        <div class="msg msg-user">
+          <span class="tag tag-example">Usuario · Ejemplo</span><br>
+          Entonces aplica BRUMA10 por favor.
+        </div>
+        <div class="msg msg-tool">[vuelta 1] tool_use → crear_pedido({"email": "sofia.mendoza@ejemplo.test", "lineas": [{"producto_id": "MET-001", "cantidad": 1}, {"producto_id": "ACC-001", "cantidad": 1}], "codigo_descuento": "BRUMA10"})
+tool_result (ok) → {"id": "PED-1006", "estado": "pendiente", "subtotal_mxn": 705.0, "codigo_descuento": "BRUMA10", "descuento_mxn": 70.5, "total_mxn": 634.5}</div>
+        <div class="msg msg-bot">
+          <span class="tag tag-ok">Confirmado</span><br>
+          ¡Listo, Sofía! Registré tu pedido <strong>PED-1006</strong> en estado <em>pendiente</em> con el cupón <strong>BRUMA10</strong> (10%): subtotal $705.00 MXN, descuento $70.50 MXN, <strong>total $634.50 MXN</strong>.
+        </div>
+      </div>
+    </section>
+
+    <section id="evaluacion">
+      <div data-lang-block="es">
+        <h2>Cómo se evalúa</h2>
+        <p class="lead">
+          La batería <code class="code-inline">agente_tienda/evals/casos.json</code> incluye <strong>14 casos</strong> que se ejecutan sobre una base de datos SQLite limpia en cada caso. Cada evaluación comprueba de forma determinista el estado final de la base de datos (conteo de pedidos, stock restante, estado del pedido, totales y descuentos), las herramientas llamadas o evitadas y el contenido de la respuesta.
+        </p>
+      </div>
+      <div data-lang-block="en">
+        <h2>How it is evaluated</h2>
+        <p class="lead">
+          The <code class="code-inline">agente_tienda/evals/casos.json</code> suite defines <strong>14 cases</strong>, each executed against a freshly seeded SQLite database. Deterministic assertions verify the final database state (order count, remaining stock, order status, totals, discounts), required/forbidden tools, and final response content.
+        </p>
+      </div>
+
+      <div class="table-wrap" style="margin-bottom: 1.75rem;">
+        <table>
+          <thead>
+            <tr>
+              <th>
+                <span data-lang-block="es">Modelo</span>
+                <span data-lang-block="en">Model</span>
+              </th>
+              <th>
+                <span data-lang-block="es">Entrada (USD / MTok)</span>
+                <span data-lang-block="en">Input (USD / MTok)</span>
+              </th>
+              <th>
+                <span data-lang-block="es">Salida (USD / MTok)</span>
+                <span data-lang-block="en">Output (USD / MTok)</span>
+              </th>
+              <th>
+                <span data-lang-block="es">Nota</span>
+                <span data-lang-block="en">Note</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code class="code-inline">claude-opus-5-6</code></td>
+              <td>$4.00</td>
+              <td>$20.00</td>
+              <td>—</td>
+            </tr>
+            <tr>
+              <td><code class="code-inline">claude-sonnet-5-6</code></td>
+              <td>$2.00</td>
+              <td>$10.00</td>
+              <td>
+                <span data-lang-block="es">Modelo por defecto</span>
+                <span data-lang-block="en">Default model</span>
+              </td>
+            </tr>
+            <tr>
+              <td><code class="code-inline">claude-haiku-5-5</code></td>
+              <td>$0.10</td>
+              <td>$0.50</td>
+              <td>
+                <span data-lang-block="es">Hasta 100k tokens de prompt</span>
+                <span data-lang-block="en">Up to 100k prompt tokens</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div id="informe">
+        <div data-lang-block="es">
+          <h3>Informe de evaluación generado con <code class="code-inline">--simulado</code></h3>
+        </div>
+        <div data-lang-block="en">
+          <h3>Evaluation report generated with <code class="code-inline">--simulado</code></h3>
+        </div>
+
+        <div class="banner" role="alert">
+          <div data-lang-block="es">
+            <strong>SIMULACIÓN — NO ES UNA MEDICIÓN REAL DE UN MODELO</strong>
+            <p>El informe que ves abajo se generó ejecutando <code class="code-inline">python -m agente_tienda evaluar --simulado</code> con respuestas guionizadas sobre la base de datos SQLite real para verificar el evaluador y mostrar el formato del reporte. Cuando el autor ejecute la batería con clave de API de Anthropic, publicará aquí un informe real.</p>
+          </div>
+          <div data-lang-block="en">
+            <strong>SIMULATION — NOT A REAL MODEL BENCHMARK</strong>
+            <p>The report embedded below was generated via <code class="code-inline">python -m agente_tienda evaluar --simulado</code> using scripted responses against the real SQLite store to verify the harness and showcase the report format. A real benchmark report will be published once executed with an Anthropic API key.</p>
+          </div>
+        </div>
+
+        <p style="margin-bottom: 0.75rem;">
+          <a class="btn btn-secondary" href="informe-simulado.html">
+            <span data-lang-block="es">Abrir informe simulado en pantalla completa</span>
+            <span data-lang-block="en">Open simulated report full screen</span>
+          </a>
+        </p>
+
+        <iframe
+          id="report-frame"
+          class="report-frame"
+          src="informe-simulado.html"
+          title="Informe HTML de evaluación simulada de agente-tienda-mcp"
+          loading="lazy"
+        ></iframe>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span data-lang-block="es">
+      Proyecto de portafolio por <strong>Gaap72</strong> (Genaro Aurelio Antonio Pacheco) · Licencia MIT ·
+      <a href="https://github.com/Gaap72/agente-tienda-mcp">Repositorio en GitHub</a>
+    </span>
+    <span data-lang-block="en">
+      Portfolio project by <strong>Gaap72</strong> (Genaro Aurelio Antonio Pacheco) · MIT License ·
+      <a href="https://github.com/Gaap72/agente-tienda-mcp">GitHub Repository</a>
+    </span>
+  </footer>
+
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const btnLang = document.getElementById("btn-lang");
+      const btnTheme = document.getElementById("btn-theme");
+      const reportFrame = document.getElementById("report-frame");
+
+      function sincronizarInforme() {
+        if (!reportFrame) return;
+        const tema = root.getAttribute("data-theme") || "light";
+        const lang = root.lang === "en" ? "en" : "es";
+        try {
+          const doc = reportFrame.contentDocument;
+          if (doc && doc.documentElement) {
+            doc.documentElement.setAttribute("data-theme", tema);
+            doc.documentElement.lang = lang;
+          }
+        } catch (_) {}
+        try {
+          if (reportFrame.contentWindow) {
+            reportFrame.contentWindow.postMessage(
+              { type: "agente-tienda-sync", theme: tema, lang: lang },
+              "*"
+            );
+          }
+        } catch (_) {}
+      }
+
+      function aplicarIdioma(lang) {
+        root.lang = lang;
+        btnLang.textContent = lang === "es" ? "EN" : "ES";
+        btnLang.setAttribute("aria-pressed", String(lang === "en"));
+        btnLang.setAttribute("aria-label", lang === "es" ? "Switch to English" : "Cambiar a español");
+        actualizarEtiquetaTema();
+        try { localStorage.setItem("agente-tienda-lang", lang); } catch (_) {}
+        sincronizarInforme();
+      }
+
+      function aplicarTema(tema) {
+        root.setAttribute("data-theme", tema);
+        btnTheme.setAttribute("aria-pressed", String(tema === "dark"));
+        actualizarEtiquetaTema();
+        try { localStorage.setItem("agente-tienda-theme", tema); } catch (_) {}
+        sincronizarInforme();
+      }
+
+      function actualizarEtiquetaTema() {
+        const esOscuro = root.getAttribute("data-theme") === "dark";
+        const esIngles = root.lang === "en";
+        if (esIngles) {
+          btnTheme.textContent = esOscuro ? "Light" : "Dark";
+        } else {
+          btnTheme.textContent = esOscuro ? "Claro" : "Oscuro";
+        }
+      }
+
+      let temaInicial = "light";
+      try {
+        const guardado = localStorage.getItem("agente-tienda-theme");
+        if (guardado === "dark" || guardado === "light") {
+          temaInicial = guardado;
+        } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+          temaInicial = "dark";
+        }
+      } catch (_) {}
+
+      let idiomaInicial = "es";
+      try {
+        const langGuardado = localStorage.getItem("agente-tienda-lang");
+        if (langGuardado === "en" || langGuardado === "es") idiomaInicial = langGuardado;
+      } catch (_) {}
+
+      aplicarTema(temaInicial);
+      aplicarIdioma(idiomaInicial);
+
+      if (reportFrame) {
+        reportFrame.addEventListener("load", sincronizarInforme);
+      }
+
+      btnLang.addEventListener("click", function () {
+        aplicarIdioma(root.lang === "es" ? "en" : "es");
+      });
+
+      btnTheme.addEventListener("click", function () {
+        const actual = root.getAttribute("data-theme");
+        aplicarTema(actual === "dark" ? "light" : "dark");
+      });
+    })();
+  </script>
+</body>
+</html>

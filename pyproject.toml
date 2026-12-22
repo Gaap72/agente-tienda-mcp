@@ -1,0 +1,61 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agente-tienda-mcp"
+version = "0.1.0"
+description = "Agente de atención y operación para una tienda ficticia con la API de Claude, servidor MCP y evaluaciones automáticas."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [
+  { name = "Genaro Aurelio Antonio Pacheco" },
+]
+keywords = ["claude", "anthropic", "mcp", "agents", "evals", "sqlite", "python"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+]
+dependencies = [
+  "anthropic>=2",
+  "mcp>=2",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8",
+  "ruff>=0.6",
+]
+
+[project.scripts]
+agente-tienda = "agente_tienda.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/Gaap72/agente-tienda-mcp"
+Repository = "https://github.com/Gaap72/agente-tienda-mcp"
+Issues = "https://github.com/Gaap72/agente-tienda-mcp/issues"
+Demo = "https://gaap72.github.io/agente-tienda-mcp/"
+
+[tool.setuptools.packages.find]
+include = ["agente_tienda*"]
+
+[tool.setuptools.package-data]
+agente_tienda = ["evals/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 105
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]
