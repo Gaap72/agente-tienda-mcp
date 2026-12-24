@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Genaro Aurelio Antonio Pacheco (Gaap72)
+# SPDX-License-Identifier: MIT
+# https://github.com/Gaap72/agente-tienda-mcp · gaap72-fp-8527cf8b98
 """Servidor MCP (Model Context Protocol) que expone las herramientas de Café Bruma."""
 
 from __future__ import annotations

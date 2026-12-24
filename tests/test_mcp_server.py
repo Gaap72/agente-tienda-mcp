@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Genaro Aurelio Antonio Pacheco (Gaap72)
+# SPDX-License-Identifier: MIT
+# https://github.com/Gaap72/agente-tienda-mcp · gaap72-fp-8527cf8b98
 """Pruebas en proceso del servidor MCP con mcp 2.x."""
 
 from __future__ import annotations

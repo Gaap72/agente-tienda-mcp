@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Genaro Aurelio Antonio Pacheco (Gaap72)
+# SPDX-License-Identifier: MIT
+# https://github.com/Gaap72/agente-tienda-mcp · gaap72-fp-8527cf8b98
 """Evaluador automático con comprobaciones deterministas e informes JSON y HTML."""
 
 from __future__ import annotations
@@ -379,6 +382,8 @@ def renderizar_informe_html(informe: dict[str, Any]) -> str:
 <html lang="es">
 <head>
   <meta charset="utf-8">
+  <meta name="author" content="Genaro Aurelio Antonio Pacheco (Gaap72)">
+  <meta name="huella" content="gaap72-fp-8527cf8b98">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{titulo}</title>
   <style>
@@ -512,6 +517,15 @@ def renderizar_informe_html(informe: dict[str, Any]) -> str:
     [data-lang="en"] {{ display: none; }}
     html[lang="en"] [data-lang="es"] {{ display: none; }}
     html[lang="en"] [data-lang="en"] {{ display: inline; }}
+    .credito-autor {{
+      margin: 0.5rem 0 0;
+      font-size: 0.85rem;
+      text-align: center;
+    }}
+
+    .credito-autor a {{
+      color: inherit;
+    }}
   </style>
 </head>
 <body>
@@ -589,6 +603,7 @@ def renderizar_informe_html(informe: dict[str, Any]) -> str:
         Reference pricing per MTok (input / output): claude-opus-5-6 ($4 / $20 USD),
         claude-sonnet-5-6 ($2 / $10 USD), claude-haiku-5-5 ($0.10 / $0.50 USD up to 100k prompt tokens).
       </span>
+      <p class="credito-autor"><a href="https://github.com/Gaap72/agente-tienda-mcp">agente-tienda-mcp</a> · © 2026 <a href="https://github.com/Gaap72">Gaap72</a></p>
     </footer>
   </main>
   <script>
@@ -615,6 +630,7 @@ def renderizar_informe_html(informe: dict[str, Any]) -> str:
       }});
     }})();
   </script>
+<script>console.info('agente-tienda-mcp · © 2026 Gaap72 · https://github.com/Gaap72/agente-tienda-mcp · gaap72-fp-8527cf8b98');</script>
 </body>
 </html>
 """
